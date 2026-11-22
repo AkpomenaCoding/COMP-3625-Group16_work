@@ -6,7 +6,7 @@ from gridworld import GridWorld
 world = GridWorld(size=5, 
                   state_includes_location=True, 
                   state_includes_sensory=False, 
-                  randomize_each_trial=False
+                  randomize_each_trial=True
                   )
 
 actions = world.get_actions()
