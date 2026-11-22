@@ -27,13 +27,25 @@ def select_action(k, eps):
     best = max(Q[k].values())
     return random.choice([a for a in actions if Q[k][a] == best])
 
-s = world.resest()
+s = world.reset()
 total, cumulative = 0, []
 for step in range(5000):
     k = key(s)
     a = select_action(k, eps)
     s2, r = world.step(a)
     k2 = key(s2)
+
+    if r == 1:
+        future = 0
+    else:
+        future = max(Q[k2].values())
+
+    td_error = r + (gamma * future) - Q[k][a]
+    Q[k][a] += alpha * td_error
+
+    s = s2
+    total += r
+    cumulative.append(total)
 
 # plot the cumulative reward vs. step #
 # and after learning, visualize the agent's behavior in the world
