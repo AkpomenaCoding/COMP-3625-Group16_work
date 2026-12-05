@@ -78,9 +78,28 @@ for i in range(60):
         print('reached the goal in', i + 1, 'steps')
         break
 # Why can this agent handle the re-randomizing world better than the Q-learning agent from task 1?
-
-
+"""
+In my runs, this agent's cumulative reward kept climbing on the re-randomizing world,
+while the task 1 agent's stayed close to zero.
+"""
 
 
 # Why would a Q-learning agent take much longer to learn from these features, than from the 
 # state in task 1? Why does function approximation not suffer from the same problem?
+
+"""
+a Q-learning agent would treat every different combo of features as its own state,
+so it gets its own row in the Q-table. there are 12 features that are each 0 or 1,
+so that's up to 2^12 = 4096 combos, way more than the 25 squares in task 1.
+the agent would have to visit each combo a bunch of times before its Q-values are
+any good, and learning one combo doesn't help with any other one, even if they're
+only different by one feature. so it would take way longer to learn.
+
+function approximation doesn't have this problem because it doesn't store a value
+for every state. it just learns a weight for each feature for each action, so
+4 actions x (12 features + bias) = 52 weights total. those weights are shared by
+every state, so one experience updates the prediction for every state with the
+same features. like if it gets hurt stepping toward a hazard, it learns "hazard
+that way = bad" everywhere at once. so it generalizes instead of learning every
+state one by one, and that's why it learns way faster.
+"""
