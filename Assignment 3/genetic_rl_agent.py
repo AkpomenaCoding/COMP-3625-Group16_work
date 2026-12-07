@@ -10,6 +10,7 @@ import genetic_alg as ga
 
 def train_ga_rl_agent(chromosome, world, actions, max_episodes, max_steps, exploration_prob):
     
+    original_chromosome = chromosome.copy()  
     # Convert chromosome to weights
     W = ga.convert_chromosome(actions, chromosome)
 
@@ -40,38 +41,51 @@ def train_ga_rl_agent(chromosome, world, actions, max_episodes, max_steps, explo
 
         reward_history.append(episode_reward)
 
-    return total_lifetime_reward, reward_history
+    learned_weights = np.array([rl_agent.W[action] for action in actions])
+    
+    return total_lifetime_reward, reward_history, learned_weights, original_chromosome
 
 def ga_rl_evaluate_population(population, world, actions, max_episodes=1000, max_steps=100, exploration_prob=0.1):
     fitness_scores = []
     chromosome_results = []
+    original_chromosomes = []
+    learned_chromosomes = []
 
     for chromosome_index, chromosome in enumerate(population):
-        total_lifetime_reward, reward_history = train_ga_rl_agent(chromosome, world, actions, max_episodes, max_steps, exploration_prob)
+        total_lifetime_reward, reward_history, learned_weights, original_chromosome = train_ga_rl_agent(chromosome, world, actions, max_episodes, max_steps, exploration_prob)
         
+        weight_difference = np.mean(np.abs(learned_weights - original_chromosome))
         fitness_scores.append(total_lifetime_reward)
+        original_chromosomes.append((original_chromosome).copy())
+        learned_chromosomes.append((learned_weights).copy())
         
         chromosome_results.append({
             "chromosome_index": chromosome_index,
             "chromosome": chromosome.copy(),
             "fitness": total_lifetime_reward,
-            "reward_history": reward_history
+            "reward_history": reward_history,
+            "learned_weights": learned_weights,
+            "weight_difference": weight_difference,
+            "original_chromosome": original_chromosome
         })
 
-    return fitness_scores, chromosome_results
+    return fitness_scores, chromosome_results, original_chromosomes, learned_chromosomes
 
 def ga_rl_algorithm(world, population_size, generations, lifetime_episodes, max_steps, sorted_actions, keys, exploration_prob, crossover_prob=0.7, mutation_rate=0.1):
     population = ga.create_population(population_size, sorted_actions, keys)
     best_history = []
     mean_history = []
     generation_results = []
+    original_chromosomes_history = []
+    learned_chromosomes_history = []
     
     for generation in range(generations):
-        fitness_scores, chromosome_results = ga_rl_evaluate_population(population, world, sorted_actions, lifetime_episodes, max_steps, exploration_prob)
+        fitness_scores, chromosome_results, original_chromosomes, learned_chromosomes = ga_rl_evaluate_population(population, world, sorted_actions, lifetime_episodes, max_steps, exploration_prob)
         best_history.append(max(fitness_scores))
         mean_history.append(np.mean(fitness_scores))
         generation_results.append(chromosome_results)
-        
+        original_chromosomes_history.append(original_chromosomes)
+        learned_chromosomes_history.append(learned_chromosomes)
         parents = ga.tournament_selection(population, fitness_scores)
         
         offspring = []
@@ -87,13 +101,13 @@ def ga_rl_algorithm(world, population_size, generations, lifetime_episodes, max_
                 child = ga.crossover(parent1, parent2)
             else:
                     child = parent1.copy()
-        
+
             child = ga.mutate(child.copy(), mutation_rate=mutation_rate)
             offspring.append(child)
 
         population = np.array(offspring)
         
-    return population, best_history, mean_history, generation_results
+    return population, best_history, mean_history, generation_results, original_chromosomes_history, learned_chromosomes_history
 
 if __name__ == "__main__":
     # Initialize the environment
