@@ -42,7 +42,7 @@ def tournament_selection(pop, fitness, k=3):
     for _ in range(len(pop)):
         chromosome_id = np.random.choice(len(pop), k, replace=False)
         chromosome_winner = np.argmax(fitness[chromosome_id])
-        selected.append(pop[chromosome_id[chromosome_winner].copy()])
+        selected.append(pop[chromosome_id[chromosome_winner]].copy())
     return np.array(selected)
 
 def crossover(parent1, parent2):
@@ -59,73 +59,86 @@ def mutate(chromosome, mutation_prob=0.1, mutation_std=0.1, x_min=-1.0, x_max=1.
     return chromosome
 
 # Create loop to test individual chromosomes in the population
-def evaluate_population(population, world, agent, max_episodes=1000, max_steps=100):
+def ga_evaluate_population(population, world, actions,
+                        max_episodes=1000, max_steps=100, exploration_prob=0.0):
+
     fitness_scores = []
     chromosome_results = []
-    chromosome_index = 0
-    
-    for chromosome in population:
-        W = convert_chromosome(world.get_actions(), chromosome)
+
+    for chromosome_index, chromosome in enumerate(population):
+
+        W = convert_chromosome(actions, chromosome)
         rl_agent.W = W
+
+        total_lifetime_reward = 0
+        succ_episodes = 0
+        total_steps = 0
+        succ_steps = 0
         evaluation_results = []
 
         for episode in range(max_episodes):
+
             s = world.reset()
+            episode_reward = 0
+            episode_steps = 0
             reached_goal = False
-            steps_taken = 0
-            
+
             for step in range(max_steps):
-                action = rl_agent.select_action(s, eps=0.0)
-                        
+
+                action = rl_agent.select_action(s, eps=exploration_prob)
+
                 new_s, reward = world.step(action)
-                        
-                steps_taken += 1
-                                
+
+                episode_steps += 1
+                episode_reward += reward
+
                 s = new_s
-                
-                terminal = (reward == 1)
-                                
-                if terminal:
+
+                if reward == 1:
                     reached_goal = True
                     break
-                                            
-            evaluation_results.append({"steps": steps_taken, "success": reached_goal})
-        
-        succ_episodes = sum(1 for result in evaluation_results if result["success"])
-        
-        failed_episodes = max_episodes - succ_episodes
-        
-        # Overall success rate
+
+            total_lifetime_reward += episode_reward
+            total_steps += episode_steps
+
+            if reached_goal:
+                succ_episodes += 1
+                succ_steps += episode_steps
+
+            evaluation_results.append({
+                "steps": episode_steps,
+                "success": reached_goal,
+                "reward": episode_reward
+            })
+
         succ_rate = succ_episodes / max_episodes
-        
-         # Average steps for successful episodes only
+
+        # Average steps for successful episodes only.
         if succ_episodes > 0:
-
-            succ_steps = sum(result["steps"] 
-                             for result in evaluation_results 
-                             if result["success"])
-            
             avg_steps = succ_steps / succ_episodes
-
         else:
             avg_steps = 0
 
-        # Calculate fitness
-        fitness_score = fitness_function(succ_rate, avg_steps, max_steps)
+        fitness_score = fitness_function(
+            succ_rate,
+            avg_steps,
+            max_steps
+        )
 
         fitness_scores.append(fitness_score)
-        
+
         chromosome_results.append({
             "chromosome_index": chromosome_index,
-            "chromosome": chromosome.tolist(),
+            "chromosome": chromosome.copy(),
+            "fitness": fitness_score,
             "success_rate": succ_rate,
             "successful_episodes": succ_episodes,
-            "failed_episodes": failed_episodes,
+            "failed_episodes": max_episodes - succ_episodes,
             "average_steps": avg_steps,
-            "fitness": fitness_score,
-            "episodes": evaluation_results.copy()
+            "total_steps": total_steps,
+            "lifetime_reward": total_lifetime_reward,
+            "episodes": evaluation_results
         })
-        chromosome_index += 1
 
     return np.array(fitness_scores), chromosome_results
 
@@ -139,7 +152,7 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
         print("Generation:", generation + 1)
 
         # Evaluate the current population
-        fitness, chromosome_results = evaluate_population(
+        fitness, chromosome_results = ga_evaluate_population(
             population,
             world,
             actions,
@@ -158,6 +171,8 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
         print("\nBEST CHROMOSOME\n")
         print("Chromosome index:", best_chromosome["chromosome_index"])
         print("Success rate:", best_chromosome["success_rate"])
+        print("Successful episodes:", best_chromosome["successful_episodes"])
+        print("Average successful steps:", best_chromosome["average_steps"])
         print("Fitness:", best_chromosome["fitness"])
 
         print("\nPOPULATION STATISTICS")
@@ -192,7 +207,8 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
     return population, best_history, mean_history, generation_results
 
 
-world = GridWorld(size=7, state_includes_location=False, state_includes_sensory=True, randomize_each_trial=False)
+if __name__ == "__main__":
+    world = GridWorld(size=7, state_includes_location=False, state_includes_sensory=True, randomize_each_trial=False)
 
 actions = world.get_actions()
 
