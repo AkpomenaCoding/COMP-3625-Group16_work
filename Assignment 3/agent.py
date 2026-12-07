@@ -9,7 +9,7 @@ import matplotlib.pyplot as plt
 
 alpha, gamma, eps = 0.01, 0.9, 0.1
 
-world = GridWorld(size=5,
+world = GridWorld(size=7,
                   state_includes_location=False,
                   state_includes_sensory=True,  # this agent has features describing the state
                   randomize_each_trial=False
@@ -89,96 +89,96 @@ def update_q_val(state, action, reward, new_state, terminal):
     # Update weights
     W[action] += alpha * td_error * x
 
+if __name__ == "__main__":
+    # Agent's fixed lifetime
+    MAX_EPISODES = 1000
 
-# Agent's fixed lifetime
-MAX_EPISODES = 1000
+    MAX_STEPS = 100
 
-MAX_STEPS = 100
+    # Episodes where we visualize learning
+    checkpoints = [1, 100, 250, 500, 750, 1000]
 
-# Episodes where we visualize learning
-checkpoints = [1, 100, 250, 500, 750, 1000]
+    # Rewards accumulated
+    total_reward = 0
+    reward_history = []
+    evaluation_results = []
 
-# Rewards accumulated
-total_reward = 0
-reward_history = []
-evaluation_results = []
+    for episode in range(MAX_EPISODES):
 
-for episode in range(MAX_EPISODES):
-
-    # Testing the learning whilst training
-    if episode in checkpoints:
+        # Testing the learning whilst training
+        if episode in checkpoints:
+            s = world.reset()
+            reached_goal = False
+            steps_taken = 0
+            
+            for step in range(MAX_STEPS):
+            
+                    action = select_action(s, eps=0.0)
+            
+                    new_s, reward = world.step(action)
+            
+                    steps_taken += 1
+                                    
+                    world.render()
+                    
+                    s = new_s
+                    
+                    terminal = (reward == 1)
+                    
+                    if terminal:
+                        reached_goal = True
+                        print("Reached the goal in", steps_taken, "steps")
+                        break
+                    
+                    evaluation_results.append({"episode": episode + 1, "steps": steps_taken, "success": reached_goal})
+            
         s = world.reset()
-        reached_goal = False
-        steps_taken = 0
-        
+
+        episode_reward = 0
+
         for step in range(MAX_STEPS):
-        
-                action = select_action(s, eps=0.0)
-        
-                new_s, reward = world.step(action)
-        
-                steps_taken += 1
-                                
-                world.render()
-                
-                s = new_s
-                
-                terminal = (reward == 1)
-                
-                if terminal:
-                    reached_goal = True
-                    print("Reached the goal in", steps_taken, "steps")
-                    break
-                
-                evaluation_results.append({"episode": episode + 1, "steps": steps_taken, "success": reached_goal})
-        
-    s = world.reset()
 
-    episode_reward = 0
+            x = features(s)
 
-    for step in range(MAX_STEPS):
+            action = select_action(s, eps)
 
-        x = features(s)
+            new_s, reward = world.step(action)
 
-        action = select_action(s, eps)
+            terminal = (reward == 1)
 
-        new_s, reward = world.step(action)
+            update_q_val(s, action, reward, new_s, terminal)
 
-        terminal = (reward == 1)
+            episode_reward += reward
 
-        update_q_val(s, action, reward, new_s, terminal)
+            s = new_s
 
-        episode_reward += reward
+            if terminal:
+                break
 
-        s = new_s
+        total_reward += episode_reward
+        reward_history.append(episode_reward)
 
-        if terminal:
-            break
+    # Print rewards accumulated per episode
+    print("Total episodes:", MAX_EPISODES)
+    print("Total reward:", total_reward)
+    print("Average reward:", total_reward / MAX_EPISODES)
 
-    total_reward += episode_reward
-    reward_history.append(episode_reward)
+    # Plot learning over the lifetime/episodes
+    window = 50
 
-# Print rewards accumulated per episode
-print("Total episodes:", MAX_EPISODES)
-print("Total reward:", total_reward)
-print("Average reward:", total_reward / MAX_EPISODES)
+    moving_average = np.convolve(
+        reward_history,
+        np.ones(window) / window,
+        mode='valid'
+    )
 
-# Plot learning over the lifetime/episodes
-window = 50
+    plt.figure(figsize=(10, 5))
+    plt.plot(range(window, MAX_EPISODES + 1), moving_average)
 
-moving_average = np.convolve(
-    reward_history,
-    np.ones(window) / window,
-    mode='valid'
-)
+    plt.xlabel("Episode")
+    plt.ylabel("Average Reward (50 Episodes)")
+    plt.title(" Agent Learning Progress")
 
-plt.figure(figsize=(10, 5))
-plt.plot(range(window, MAX_EPISODES + 1), moving_average)
-
-plt.xlabel("Episode")
-plt.ylabel("Average Reward (50 Episodes)")
-plt.title(" Agent Learning Progress")
-
-plt.grid(True)
-plt.show()
+    plt.grid(True)
+    plt.show()
 
