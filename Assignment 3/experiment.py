@@ -340,6 +340,7 @@ def run_ga_experiment(seed, world, initial_population,
         "mean_history": mean_history,
         "generation_results": generation_results,
         "innate_curve": innate_curve,
+        "population_history": population_history,
         "final_population": final_population.copy()
     }
 
@@ -604,4 +605,106 @@ plt.legend()
 plt.grid(True)
 
 plt.savefig("baldwin_effect.png")
+
+
+# ---------- Weight tracking (main Baldwin test) ----------
+# If a weight is LEARNED in early generations and then shows up in the
+# INHERITED (starting) weights of later generations, that is the Baldwin effect.
+
+# Each chromosome has one row per action and one column per feature.
+# Column 0 is the bias, the other columns follow the order of keys.
+def get_weight(chromosome, action, feature):
+    row = sorted_actions.index(action)
+
+    if feature == "bias":
+        column = 0
+    else:
+        column = keys.index(feature) + 1
+
+    return chromosome[row][column]
+
+
+def goal_weight(chromosome):
+    # Moving toward the goal when it is sensed.
+    # The goal is in the bottom-right corner, so it can only be sensed down or right.
+    total = get_weight(chromosome, "down", "goal_down")
+    total += get_weight(chromosome, "right", "goal_right")
+    return total / 2
+
+
+def hazard_weight(chromosome):
+    # Moving into a hazard when it is sensed (should become negative)
+    total = 0
+    for direction in sorted_actions:
+        total += get_weight(chromosome, direction, "hazard_" + direction)
+    return total / len(sorted_actions)
+
+
+def wall_weight(chromosome):
+    # Moving into a wall when it is sensed (wastes a step)
+    total = 0
+    for direction in sorted_actions:
+        total += get_weight(chromosome, direction, "wall_" + direction)
+    return total / len(sorted_actions)
+
+
+def down_right_bias(chromosome):
+    # General preference for moving down and right (toward the goal)
+    total = get_weight(chromosome, "down", "bias")
+    total += get_weight(chromosome, "right", "bias")
+    return total / 2
+
+
+def weight_curve(chromosome_history, measure):
+    # Average of the measure over the population, for every generation
+    curve = []
+
+    for population in chromosome_history:
+        values = []
+        for chromosome in population:
+            values.append(measure(chromosome))
+        curve.append(np.mean(values))
+
+    return curve
+
+
+def average_over_seeds(experiment_list, history_name, measure):
+    curves = []
+    for item in experiment_list:
+        curves.append(weight_curve(item[history_name], measure))
+    return np.mean(curves, axis=0)
+
+
+weight_measures = {
+    "Move toward sensed goal": goal_weight,
+    "Move into sensed hazard": hazard_weight,
+    "Move into sensed wall": wall_weight,
+    "Bias for down/right": down_right_bias
+}
+
+plt.figure(figsize=(14, 10))
+
+plot_number = 1
+
+for title, measure in weight_measures.items():
+
+    ga_inherited = average_over_seeds(histories["GA"], "population_history", measure)
+    ga_rl_inherited = average_over_seeds(histories["GA_RL"], "original_chromosomes_history", measure)
+    ga_rl_learned = average_over_seeds(histories["GA_RL"], "learned_chromosomes_history", measure)
+
+    plt.subplot(2, 2, plot_number)
+    plt.plot(generation_numbers, ga_inherited, label="GA (inherited)")
+    plt.plot(generation_numbers, ga_rl_inherited, label="GA + RL (inherited, before learning)")
+    plt.plot(generation_numbers, ga_rl_learned, linestyle="--", label="GA + RL (after learning)")
+    plt.title(title)
+    plt.xlabel("Generation")
+    plt.ylabel("Average weight")
+    plt.grid(True)
+
+    if plot_number == 1:
+        plt.legend()
+
+    plot_number += 1
+
+plt.savefig("baldwin_weights.png")
 plt.show()
