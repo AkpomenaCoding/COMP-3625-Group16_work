@@ -20,7 +20,7 @@ After 50 generations across five runs, neither the genetic algorithm alone nor t
 The inherited weights of the combined approach moved toward the learned ones (Figure 2). For about five generations, agents were born avoiding sensed hazards and moving toward a sensed goal, while the genetic algorithm alone evolved neither trait.
 
 
-These results suggest a little of the baldwin effect: learned hazard avoidance and goal attraction were absorbed into their weights, although these instincts alone were not enough for agents to reach the goal without learning. 
+These results suggest a partial Baldwin effect: learned hazard avoidance and goal attraction were absorbed into their inherited weights, although these instincts alone were not enough for agents to reach the goal without learning. 
 
 ![Innate vs learned performance and mean fitness](baldwin_effect.png)
 
