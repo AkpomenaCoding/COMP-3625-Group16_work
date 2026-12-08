@@ -71,8 +71,7 @@ def ga_rl_evaluate_population(population, world, actions, max_episodes=1000, max
 
     return fitness_scores, chromosome_results, original_chromosomes, learned_chromosomes
 
-def ga_rl_algorithm(world, population_size, generations, lifetime_episodes, max_steps, sorted_actions, keys, exploration_prob, crossover_prob=0.7, mutation_rate=0.1):
-    population = ga.create_population(population_size, sorted_actions, keys)
+def ga_rl_algorithm(world, population, population_size, generations, lifetime_episodes, max_steps, sorted_actions, keys, exploration_prob, crossover_prob=0.7, mutation_rate=0.1):
     best_history = []
     mean_history = []
     generation_results = []

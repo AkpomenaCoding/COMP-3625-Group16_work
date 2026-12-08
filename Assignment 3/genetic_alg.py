@@ -210,17 +210,17 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
 if __name__ == "__main__":
     world = GridWorld(size=7, state_includes_location=False, state_includes_sensory=True, randomize_each_trial=False)
 
-actions = world.get_actions()
+    actions = world.get_actions()
 
-# Create a fixed ordering of actions
-sorted_actions = sorted(actions)
+    # Create a fixed ordering of actions
+    sorted_actions = sorted(actions)
 
-# Reset environment and retrieve initial state
-s = world.reset()
-# Create a fixed ordering of sensory features
-keys = sorted(s)
+    # Reset environment and retrieve initial state
+    s = world.reset()
+    # Create a fixed ordering of sensory features
+    keys = sorted(s)
 
-# Generate population
-population = create_population(10, sorted_actions, keys)
+    # Generate population
+    population = create_population(10, sorted_actions, keys)
 
-population, best_history, mean_history, generational_results = genetic_algorithm(population, world, sorted_actions, generations=5, max_episodes=50, max_steps=100)
+    population, best_history, mean_history, generational_results = genetic_algorithm(population, world, sorted_actions, generations=5, max_episodes=50, max_steps=100)

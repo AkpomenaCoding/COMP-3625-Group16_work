@@ -89,6 +89,8 @@ def update_q_val(state, action, reward, new_state, terminal):
     # Update weights
     W[action] += alpha * td_error * x
 
+
+
 if __name__ == "__main__":
     # Agent's fixed lifetime
     MAX_EPISODES = 1000
