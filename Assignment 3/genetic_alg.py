@@ -120,11 +120,15 @@ def ga_evaluate_population(population, world, actions,
         else:
             avg_steps = 0
 
-        fitness_score = fitness_function(
+        # Old fitness (success rate + steps), kept for reference
+        success_fitness = fitness_function(
             succ_rate,
             avg_steps,
             max_steps
         )
+
+        # Use lifetime reward as fitness so GA and GA + RL are scored the same way
+        fitness_score = total_lifetime_reward
 
         fitness_scores.append(fitness_score)
 
@@ -132,6 +136,7 @@ def ga_evaluate_population(population, world, actions,
             "chromosome_index": chromosome_index,
             "chromosome": chromosome.copy(),
             "fitness": fitness_score,
+            "success_fitness": success_fitness,
             "success_rate": succ_rate,
             "successful_episodes": succ_episodes,
             "failed_episodes": max_episodes - succ_episodes,
@@ -143,14 +148,18 @@ def ga_evaluate_population(population, world, actions,
 
     return np.array(fitness_scores), chromosome_results
 
-def genetic_algorithm( population, world, actions, generations, max_episodes, max_steps, crossover_prob=0.8):
+def genetic_algorithm( population, world, actions, generations, max_episodes, max_steps, crossover_prob=0.8, exploration_prob=0.1):
     best_history = []
     mean_history = []
     generation_results = []
+    # Keep each generation's population so we can test it later
+    population_history = []
 
     for generation in range(generations):
 
         print("Generation:", generation + 1)
+
+        population_history.append(np.array(population).copy())
 
         # Evaluate the current population
         fitness, chromosome_results = ga_evaluate_population(
@@ -158,7 +167,8 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
             world,
             actions,
             max_episodes,
-            max_steps
+            max_steps,
+            exploration_prob
         )
 
         best_history.append(np.max(fitness))
@@ -182,7 +192,8 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
 
         parents = tournament_selection(population, fitness)
 
-        offspring = []
+        # Elitism: the best chromosome goes to the next generation unchanged
+        offspring = [population[best_index].copy()]
 
         while len(offspring) < len(population):
 
@@ -205,7 +216,7 @@ def genetic_algorithm( population, world, actions, generations, max_episodes, ma
         # Replace old population
         population = np.array(offspring)
 
-    return population, best_history, mean_history, generation_results
+    return population, best_history, mean_history, generation_results, population_history
 
 
 if __name__ == "__main__":
@@ -224,4 +235,4 @@ if __name__ == "__main__":
     # Generate population
     population = create_population(10, sorted_actions, keys)
 
-    population, best_history, mean_history, generational_results = genetic_algorithm(population, world, sorted_actions, generations=5, max_episodes=50, max_steps=100)
+    population, best_history, mean_history, generational_results, population_history = genetic_algorithm(population, world, sorted_actions, generations=5, max_episodes=50, max_steps=100)

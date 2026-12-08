@@ -7,7 +7,8 @@ import matplotlib.pyplot as plt
 
 # Sensory Based Agent
 
-alpha, gamma, eps = 0.01, 0.9, 0.1
+# alpha was 0.01 but learning barely changed the policy in 100 episodes
+alpha, gamma, eps = 0.1, 0.9, 0.1
 
 world = GridWorld(size=7,
                   state_includes_location=False,

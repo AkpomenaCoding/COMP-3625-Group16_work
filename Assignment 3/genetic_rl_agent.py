@@ -86,8 +86,10 @@ def ga_rl_algorithm(world, population, population_size, generations, lifetime_ep
         original_chromosomes_history.append(original_chromosomes)
         learned_chromosomes_history.append(learned_chromosomes)
         parents = ga.tournament_selection(population, fitness_scores)
-        
-        offspring = []
+
+        # Elitism: keep the best inherited chromosome (not its learned weights)
+        best_index = np.argmax(fitness_scores)
+        offspring = [population[best_index].copy()]
         
         while len(offspring) < population_size:
         

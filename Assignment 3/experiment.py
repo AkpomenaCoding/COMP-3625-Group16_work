@@ -19,7 +19,10 @@ EXPLORATION_PROB = 0.1
 
 NUM_SEEDS = 5
 WORLD_SIZE = 7
-EVALUATION_EPISODES = 100
+# The world is fixed and testing is greedy, so we don't need many test episodes
+EVALUATION_EPISODES = 20
+# Test episodes used for each generation when making the curves
+CURVE_EPISODES = 10
 
 
 def create_world():
@@ -30,6 +33,10 @@ def create_world():
         randomize_each_trial=False
     )
 
+
+# Seed first so the same world is made every time we run this file
+random.seed(0)
+np.random.seed(0)
 
 # Use the same feature and action ordering as the RL agent.
 world = create_world()
@@ -64,7 +71,10 @@ results = {
         "initial_success_rate": [],
         "final_success_rate": [],
         "initial_avg_steps": [],
-        "final_avg_steps": []
+        "final_avg_steps": [],
+        # Final population after it learns during its lifetime
+        "final_learned_success_rate": [],
+        "final_learned_avg_steps": []
     }
 }
 
@@ -165,6 +175,22 @@ def evaluate_population(population, world, actions,
         ]),
         "individual_results": population_results
     }
+
+
+def population_curve(population_history, world, actions):
+    # Average greedy success rate of each generation, with NO learning.
+    curve = []
+
+    for population in population_history:
+        performance = evaluate_population(
+            population,
+            world,
+            actions,
+            episodes=CURVE_EPISODES
+        )
+        curve.append(performance["success_rate"])
+
+    return curve
 
 
 def train_rl_agent(world, weights, lifetime_episodes,
@@ -280,17 +306,25 @@ def run_ga_experiment(seed, world, initial_population,
     )
 
     # Run the genetic algorithm.
-    final_population, best_history, mean_history, generation_results = (
-        ga.genetic_algorithm(
-            population,
-            world,
-            actions,
-            generations,
-            lifetime_episodes,
-            max_steps,
-            crossover_prob=0.8
-        )
+    (
+        final_population,
+        best_history,
+        mean_history,
+        generation_results,
+        population_history
+    ) = ga.genetic_algorithm(
+        population,
+        world,
+        actions,
+        generations,
+        lifetime_episodes,
+        max_steps,
+        crossover_prob=0.8,
+        exploration_prob=EXPLORATION_PROB
     )
+
+    # Innate (no learning) performance of every generation
+    innate_curve = population_curve(population_history, world, actions)
 
     # Evaluate the evolved population without RL learning.
     final_performance = evaluate_population(
@@ -305,6 +339,7 @@ def run_ga_experiment(seed, world, initial_population,
         "best_history": best_history,
         "mean_history": mean_history,
         "generation_results": generation_results,
+        "innate_curve": innate_curve,
         "final_population": final_population.copy()
     }
 
@@ -348,6 +383,19 @@ def run_ga_rl_experiment(seed, world, initial_population,
         mutation_rate=0.1
     )
 
+    # Innate performance of every generation (inherited weights, before learning)
+    innate_curve = population_curve(original_chromosomes_history, world, actions)
+
+    # Performance of every generation after lifetime learning
+    learned_curve = population_curve(learned_chromosomes_history, world, actions)
+
+    # Innate performance of the final population, so it can be compared with GA
+    final_innate_performance = evaluate_population(
+        final_population,
+        world,
+        actions
+    )
+
     # Train each final individual during its lifetime and evaluate
     # its learned weights. The inherited chromosome stays unchanged.
     final_individual_results = []
@@ -384,7 +432,7 @@ def run_ga_rl_experiment(seed, world, initial_population,
         })
 
     # Average the final learned performance across individuals.
-    final_performance = {
+    final_learned_performance = {
         "success_rate": np.mean([
             item["performance"]["success_rate"]
             for item in final_individual_results
@@ -401,9 +449,12 @@ def run_ga_rl_experiment(seed, world, initial_population,
 
     return {
         "initial": initial_performance,
-        "final": final_performance,
+        "final": final_innate_performance,
+        "final_learned": final_learned_performance,
         "best_history": best_history,
         "mean_history": mean_history,
+        "innate_curve": innate_curve,
+        "learned_curve": learned_curve,
         "generation_results": generation_results,
         "original_chromosomes_history": original_chromosomes_history,
         "learned_chromosomes_history": learned_chromosomes_history,
@@ -430,6 +481,16 @@ def store_performance(experiment_name, experiment_result):
     results[experiment_name]["final_avg_steps"].append(
         experiment_result["final"]["avg_steps"]
     )
+
+    # Only GA + RL has results after lifetime learning
+    if experiment_name == "GA_RL":
+        results[experiment_name]["final_learned_success_rate"].append(
+            experiment_result["final_learned"]["success_rate"]
+        )
+
+        results[experiment_name]["final_learned_avg_steps"].append(
+            experiment_result["final_learned"]["avg_steps"]
+        )
 
 
 for seed in range(NUM_SEEDS):
@@ -503,22 +564,44 @@ for experiment_name, experiment_results in results.items():
 
     print(f"\n{experiment_name}")
 
-    print(
-        "Initial success rate:",
-        np.mean(experiment_results["initial_success_rate"])
-    )
+    for measure, values in experiment_results.items():
+        print(measure + ":", np.mean(values))
 
-    print(
-        "Final success rate:",
-        np.mean(experiment_results["final_success_rate"])
-    )
 
-    print(
-        "Initial average steps:",
-        np.mean(experiment_results["initial_avg_steps"])
-    )
+# ---------- Plots for the Baldwin effect ----------
+generation_numbers = range(1, GENERATIONS + 1)
 
-    print(
-        "Final average steps:",
-        np.mean(experiment_results["final_avg_steps"])
-    )
+# Average each curve over the seeds
+ga_innate = np.mean([item["innate_curve"] for item in histories["GA"]], axis=0)
+ga_rl_innate = np.mean([item["innate_curve"] for item in histories["GA_RL"]], axis=0)
+ga_rl_learned = np.mean([item["learned_curve"] for item in histories["GA_RL"]], axis=0)
+
+ga_mean_fitness = np.mean([item["mean_history"] for item in histories["GA"]], axis=0)
+ga_rl_mean_fitness = np.mean([item["mean_history"] for item in histories["GA_RL"]], axis=0)
+
+plt.figure(figsize=(14, 6))
+
+# Left: innate performance. Baldwin effect = GA + RL innate rises faster than GA,
+# and the gap between GA + RL innate and learned gets smaller.
+plt.subplot(1, 2, 1)
+plt.plot(generation_numbers, ga_innate, label="GA (innate)")
+plt.plot(generation_numbers, ga_rl_innate, label="GA + RL (innate, before learning)")
+plt.plot(generation_numbers, ga_rl_learned, linestyle="--", label="GA + RL (after learning)")
+plt.xlabel("Generation")
+plt.ylabel("Greedy success rate")
+plt.title("Innate vs learned performance")
+plt.legend()
+plt.grid(True)
+
+# Right: mean fitness (lifetime reward) per generation
+plt.subplot(1, 2, 2)
+plt.plot(generation_numbers, ga_mean_fitness, label="GA")
+plt.plot(generation_numbers, ga_rl_mean_fitness, label="GA + RL")
+plt.xlabel("Generation")
+plt.ylabel("Mean lifetime reward (fitness)")
+plt.title("Mean fitness per generation")
+plt.legend()
+plt.grid(True)
+
+plt.savefig("baldwin_effect.png")
+plt.show()
