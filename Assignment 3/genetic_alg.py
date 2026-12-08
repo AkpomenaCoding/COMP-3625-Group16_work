@@ -38,6 +38,7 @@ def fitness_function(succ_rate, avg_steps, max_steps, succ_weight=0.8, step_weig
     return fitness_score
 
 def tournament_selection(pop, fitness, k=3):
+    fitness = np.asarray(fitness)
     selected = []
     for _ in range(len(pop)):
         chromosome_id = np.random.choice(len(pop), k, replace=False)

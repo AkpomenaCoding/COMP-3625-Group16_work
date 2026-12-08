@@ -354,7 +354,7 @@ def run_ga_rl_experiment(seed, world, initial_population,
 
     for chromosome in final_population:
 
-        total_reward, reward_history, original_chromosome, learned_weights = (
+        total_reward, reward_history, learned_weights, original_chromosome  = (
             ga_rl_agent.train_ga_rl_agent(
                 chromosome,
                 world,
