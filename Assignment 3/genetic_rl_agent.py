@@ -27,7 +27,7 @@ def train_ga_rl_agent(chromosome, world, actions, max_episodes, max_steps, explo
             action = rl_agent.select_action(s, eps=exploration_prob)
             new_s, reward = world.step(action)
             
-            world.render()
+            # world.render()
     
             terminal = (reward == 1)
 
@@ -102,7 +102,7 @@ def ga_rl_algorithm(world, population_size, generations, lifetime_episodes, max_
             else:
                     child = parent1.copy()
 
-            child = ga.mutate(child.copy(), mutation_rate=mutation_rate)
+            child = ga.mutate(child.copy(), mutation_prob=mutation_rate) # fixed a line here
             offspring.append(child)
 
         population = np.array(offspring)
