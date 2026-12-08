@@ -89,6 +89,39 @@ def update_q_val(state, action, reward, new_state, terminal):
     # Update weights
     W[action] += alpha * td_error * x
 
+def live(genome, world, lifespan, eps=0.1, learn=True):
+
+    for i, a in enumerate(sorted_actions):
+        W[a] = genome[i].copy
+
+    s = world.reset()
+    total_reward = 0
+    goals = 0
+
+    for step in range(lifespan):
+
+        action = select_action(s, eps)
+
+        new_s, reward = world.step(action)
+
+        if learn:
+            if reward == 1:
+                terminal = True 
+            else: 
+                terminal = False
+            update_q_val(s, action, reward, new_s, terminal)
+
+        total_reward += reward 
+
+        if reward == 1:
+            goal_count += 1
+
+        s = new_s
+
+    learned_weights = np.array([W[a] for a in sorted_actions])
+
+    return total_reward, learned_weights, goal_count
+
 
 
 if __name__ == "__main__":
